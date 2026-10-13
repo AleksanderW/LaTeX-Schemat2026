@@ -1,0 +1,14 @@
+\chapter{Podsumowanie}
+\label{sec:podsumowanie}
+
+Zrealizowano aplikację internetową przyjmującą cztery cechy kwiatu i~zwracającą przewidywany gatunek. Aplikacja udostępnia formularz HTML oraz REST API w~formacie JSON, oba oparte na~tej samej logice predykcji. Modele oceniono 5-krotną walidacją krzyżową przy użyciu metryk accuracy, precision, recall i~F1 oraz macierzy pomyłek. Wyniki przedstawiono w~trzech wykresach wygenerowanych w~seaborn.
+
+Całość spakowano w~kontener Dockera, a~jakość kodu zabezpieczono testami automatycznymi (22 testy: model ML oraz API Flask). Projekt pokazuje zatem nie tylko budowę modelu, lecz także powtarzalne wdrożenie.
+
+Analiza wykazała, że trzy pierwsze modele osiągnęły identyczny wynik w~walidacji krzyżowej, a~różnice pozostałych modeli mieszczą się w~granicach odchylenia standardowego, co pokazuje, iż przy zbiorze o~zwartych grupach wybór klasyfikatora rozstrzygają kryteria inne niż sama dokładność --- w~tym przypadku wybrano Logistic Regression ze względu na interpretowalność. Uzupełnienie accuracy o~precision, recall i~F1 pozwoliło wskazać obszar błędów na granicy klas versicolor i~virginica.
+
+Dalsze prace mogą obejmować zastosowanie \texttt{GridSearchCV} do strojenia hiperparametrów, walidację na większym zbiorze danych, logowanie zapytań do pliku oraz uruchomienie aplikacji na serwerze produkcyjnym (WSGI).
+
+\begin{center}
+Autor: Aleksander Wojtowicz
+\end{center}

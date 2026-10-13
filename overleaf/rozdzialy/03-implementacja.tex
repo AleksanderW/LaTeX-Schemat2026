@@ -1,0 +1,170 @@
+\chapter{Implementacja}
+\label{sec:implementacja}
+
+\section{Struktura plików}
+Projekt składa się z~kodu aplikacji (katalog \texttt{kod}) oraz dokumentacji w~\LaTeX u (pliki w~katalogu głównym).
+
+\begin{minted}{text}
+projekt/
+  Dockerfile           # obraz kontenera
+  compose.yaml         # konfiguracja docker compose
+  run.sh               # pelny cykl: trening -> testy -> build -> run
+  main.tex             # ten dokument
+  main.pdf
+  bibliografia.bib
+  rozdzialy/           # rozdzialy dokumentu
+  obrazki/             # wykresy do dokumentu
+  kod/                 # program w Pythonie
+    app.py             # aplikacja Flask (formularz + REST API)
+    ml_logic.py        # wspolna logika modelu (app.py + testy)
+    train_model.py     # trening z walidacja krzyzowa
+    wykresy.py         # wykresy seaborn do dokumentacji
+    test_ml.py         # testy modelu ML
+    test_api.py        # testy API Flask
+    requirements.txt
+    kod/templates/index.html
+    model.pkl          # gotowy, wytrenowany model
+    raport.json        # metryki CV + test
+\end{minted}
+
+\section{Trening modelu}
+Skrypt \texttt{kod/train\_model.py} realizuje pełny cykl uczenia:
+\begin{enumerate}
+  \item wczytuje zbiór Iris i~dzieli go na część treningową (120 próbek) i~testową (30 próbek) z~zachowaniem proporcji klas,
+  \item dla każdego z~siedmiu modeli wykonuje 5-krotną walidację krzyżową \texttt{StratifiedKFold} na zbiorze treningowym (Logistic Regression, kNN, Decision Tree, SVM RBF, Random Forest, Gradient Boosting, Naive Bayes),
+  \item wybiera model o~najwyższym średnim F1 w~walidacji krzyżowej,
+  \item trenuje wybrany model na całym zbiorze treningowym,
+  \item zapisuje model do \texttt{model.pkl} oraz metryki do \texttt{raport.json}.
+\end{enumerate}
+
+\begin{minted}{text}
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split, StratifiedKFold
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+import joblib
+
+SEED = 42
+
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=SEED, stratify=y
+)
+
+model = Pipeline([
+    ("scaler", StandardScaler()),
+    ("model", LogisticRegression(max_iter=1000, random_state=SEED)),
+])
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+scores = cross_validate(model, X_train, y_train, cv=cv, scoring=["f1_weighted"])
+print(scores["test_f1_weighted"].mean())
+
+model.fit(X_train, y_train)
+joblib.dump(model, "model.pkl")
+\end{minted}
+
+Podział danych jest deterministyczny (\texttt{random\_state} równe 42), dlatego ponowne uruchomienie daje ten sam podział i~te same wartości w~tabelach.
+
+\section{Wspólna logika modelu}
+Plik \texttt{kod/ml\_logic.py} zawiera dwie funkcje używane zarówno przez aplikację, jak i~przez testy:
+\begin{itemize}
+  \item \texttt{load\_model()} --- wczytuje model z~pliku \texttt{model.pkl},
+  \item \texttt{predict(model, features)} --- przyjmuje cztery liczby i~zwraca nazwę gatunku; rzuca \texttt{ValueError}, gdy liczba cech jest inna niż 4.
+\end{itemize}
+Dzięki temu testy sprawdzają tę samą logikę, której używa aplikacja, a~nie jej kopię.
+
+\section{Aplikacja Flask}
+Plik \texttt{kod/app.py} udostępnia trzy endpointy. Formularz HTML (ścieżka \texttt{/}) oraz REST API (\texttt{/api/predict}) korzystają ze wspólnej funkcji predykcji.
+
+\begin{minted}{text}
+from flask import Flask, jsonify, render_template, request
+from ml_logic import load_model, predict
+
+app = Flask(__name__)
+
+MODEL = None
+try:
+    MODEL = load_model()
+except FileNotFoundError:
+    MODEL = None
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+    result = error = None
+    if request.method == "POST":
+        try:
+            features = [float(request.form[f"x{i}"]) for i in range(4)]
+            result = predict(MODEL, features)
+        except ValueError as e:
+            error = str(e)
+    return render_template("index.html", result=result, error=error)
+
+@app.route("/api/predict", methods=["POST"])
+def api_predict():
+    if MODEL is None:
+        return jsonify(error="brak model.pkl"), 503
+    try:
+        features = request.get_json()["features"]
+        return jsonify(species=predict(MODEL, features))
+    except (ValueError, KeyError, TypeError):
+        return jsonify(error="podaj 4 liczby"), 400
+
+@app.route("/health")
+def health():
+    return jsonify(status="ok", model_loaded=MODEL is not None)
+\end{minted}
+
+Model wczytywany jest \emph{raz} przy starcie aplikacji, a~nie przy każdym zapytaniu --- wczytywanie pliku przy każdym żądaniu byłoby znacznie wolniejsze.
+
+Szablon \texttt{kod/templates/index.html} zawiera formularz z~czterema polami. Przykładowy zestaw wartości dla setosy to 5{,}1, 3{,}5, 1{,}4, 0{,}2. Na stronie widoczna jest również instrukcja wywołania API z~poziomu wiersza poleceń (\texttt{curl}).
+
+\section{Testy}
+Testy podzielono na dwa pliki. \texttt{kod/test\_ml.py} sprawdza model: predykcję dla znanych próbek (setosa dla wartości 5{,}1, 3{,}5, 1{,}4, 0{,}2), odrzucanie niepoprawnej liczby cech, minimalną dokładność, determinizm (ten sam seed daje ten sam wynik) oraz zachowanie proporcji klas w~foldach.
+
+\begin{minted}{text}
+def test_predict_setosa(trained):
+    model, *_ = trained
+    assert predict(model, [5.1, 3.5, 1.4, 0.2]) == "setosa"
+
+def test_results_reproducible(data):
+    X_train, X_test, y_train, y_test = data
+    m1 = MODELE["kNN_k5"]; m1.fit(X_train, y_train)
+    m2 = MODELE["kNN_k5"]; m2.fit(X_train, y_train)
+    assert np.array_equal(m1.predict(X_test), m2.predict(X_test))
+\end{minted}
+
+\texttt{kod/test\_api.py} sprawdza aplikację przez \texttt{app.test\_client()}: odpowiedzi formularza, REST API (w tym kody błędów 400 i~503), typ zawartości \texttt{application/json} oraz endpoint \texttt{/health}.
+
+\begin{minted}{text}
+def test_api_predict_ok(client):
+    r = client.post("/api/predict", json={"features": [5.1, 3.5, 1.4, 0.2]})
+    assert r.status_code == 200
+    assert r.get_json()["species"] == "setosa"
+
+def test_api_predict_error_400_too_few(client):
+    r = client.post("/api/predict", json={"features": [5.1, 3.5]})
+    assert r.status_code == 400
+\end{minted}
+
+Testy nie wczytują \texttt{model.pkl} z~dysku --- każdy test trenuje własny model z~tym samym seedem, dzięki czemu przechodzą zawsze, nawet jeśli ktoś zapomniał wykonać trening.
+
+\section{Docker}
+Plik \texttt{Dockerfile} buduje obraz w~dwóch warstwach. Pierwsza zawiera zależności z~\texttt{requirements.txt}, która zmienia się rzadko --- dzięki temu kolejne przebudowy obrazu (po zmianie kodu aplikacji) są szybkie. Druga warstwa kopiuje kod, model i~szablony. Aplikacja w~kontenerze działa na użytkowniku bez uprawnień roota, co jest standardem bezpieczeństwa.
+
+\begin{minted}{text}
+FROM python:3.12-slim
+WORKDIR /app
+COPY kod/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY kod/ ./
+RUN useradd -m appuser && chown -R appuser:appuser /app
+USER appuser
+EXPOSE 5000
+CMD ["python", "app.py"]
+\end{minted}
+
+Plik \texttt{compose.yaml} zawiera definicję usługi: budowa z~lokalnego \texttt{Dockerfile}, mapowanie portu 5000 i~restart kontenera. Uruchomienie całego projektu sprowadza się wtedy do jednego polecenia: \texttt{docker compose up --build}.
+
+Skrypt \texttt{run.sh} automatyzuje cały cykl: \texttt{train} (trening), \texttt{test} (pytest), \texttt{build} (obraz), \texttt{up} (start), \texttt{smoke} (test HTTP kontenera) oraz \texttt{all} (wszystko po kolei).

@@ -1,0 +1,105 @@
+\chapter{Metryki i wyniki}
+\label{sec:metryki}
+
+Modele oceniane są 5-krotną walidacją krzyżową na 120 próbkach treningowych oraz na 30 próbkach testowych, po 10 z~każdej klasy. Próbki testowe nie występują w~zbiorze treningowym. Definicje metryk przyjęto za przeglądem Sokolej i~Lapalme \cite{sokolova2009systematic}, a~obliczenia wykonano w~sklearn \cite{pedregosa2011scikit}.
+
+\section{Obliczane metryki}
+Przy trzech klasach stosowana jest średnia ważona. Dla pojedynczej klasy TP oznacza trafienia w~tę klasę, FP fałszywe wskazania, a~FN pominięcia.
+
+Accuracy określa odsetek poprawnych odpowiedzi spośród wszystkich.
+\begin{equation}
+Accuracy = \frac{dobre}{wszystkie}
+\end{equation}
+
+Precision określa, jaka część próbek wskazanych jako dana klasa rzeczywiście do niej należy.
+\begin{equation}
+Precision = \frac{TP}{TP + FP}
+\end{equation}
+
+Recall określa, jaka część prawdziwych próbek danej klasy została odnaleziona.
+\begin{equation}
+Recall = \frac{TP}{TP + FN}
+\end{equation}
+
+F1 jest średnią harmoniczną precision i~recall.
+\begin{equation}
+F1 = 2 \cdot \frac{Precision \cdot Recall}{Precision + Recall}
+\end{equation}
+
+Sama wartość accuracy nie wystarczy do oceny. Niski recall jednej klasy przy wysokiej dokładności ogólnej wskazuje, że model gubi akurat tę klasę. Z~tego powodu analizowane są wszystkie cztery metryki łącznie.
+
+\section{Macierz pomyłek}
+Uzyskano dwa błędy: jedna próbka versicolor zaklasyfikowana jako virginica i~jedna virginica jako versicolor. Pozostałe próbki rozpoznano poprawnie. Macierz pomyłek (rysunek \ref{fig:confusion}) zbudowano na predykcjach \emph{out-of-fold} --- dla każdej próbki treningowej predykcji pochodzi z~modelu, który tej próbki nie widział.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.6\textwidth]{fig_confusion.png}
+\caption{Macierz pomyłek, Logistic Regression, predykcje out-of-fold (5-fold CV). Wiersze to prawda, kolumny to odpowiedź modelu.}
+\label{fig:confusion}
+\end{figure}
+
+W liczbach: setosa 40 z~40, versicolor 39 z~40, virginica 39 z~40. Błędy dotyczą wyłącznie granicy między versicolor a~virginicą.
+
+\section{Porównanie modeli}
+Na tym samym podziale danych i~tej samej procedurze walidacji porównano siedem modeli. Wyniki zawiera tabela \ref{tab:wyniki} oraz rysunek \ref{fig:porownanie}. Wartości podano jako średnią z~pięciu foldów $\pm$ odchylenie standardowe; małe odchylenie oznacza, że wynik jest stabilny i~nie zależy od trafności jednego podziału.
+
+\begin{table}[htbp]
+\centering
+\caption{Wyniki 5-krotnej walidacji krzyżowej na zbiorze treningowym (120 próbek), średnia ważona.}
+\begin{tabular}{lcccc}
+\toprule
+Model & Accuracy & Precision & Recall & F1 \\
+\midrule
+Logistic Regression & 0{,}958 & 0{,}964 & 0{,}958 & 0{,}958 \\
+kNN, $k=5$ & 0{,}958 & 0{,}964 & 0{,}958 & 0{,}958 \\
+Decision Tree (depth 3) & 0{,}958 & 0{,}964 & 0{,}958 & 0{,}958 \\
+SVM (RBF) & 0{,}967 & 0{,}970 & 0{,}967 & 0{,}967 \\
+Random Forest & 0{,}950 & 0{,}959 & 0{,}950 & 0{,}949 \\
+Gradient Boosting & 0{,}950 & 0{,}959 & 0{,}950 & 0{,}949 \\
+Naive Bayes & 0{,}950 & 0{,}957 & 0{,}950 & 0{,}950 \\
+\midrule
+Wybrany (test) & \multicolumn{4}{c}{0{,}933 --- Logistic Regression, 30 próbek} \\
+\bottomrule
+\end{tabular}
+\label{tab:wyniki}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{fig_porownanie.png}
+\caption{Porównanie modeli: średnia 5-fold CV $\pm$ odchylenie standardowe. Słupki pokazują wartość metryki, wąsy --- rozrzut między foldami. Oś Y ograniczona do zakresu 0{,}8--1{,}0 dla czytelności różnic.}
+\label{fig:porownanie}
+\end{figure}
+
+Wyniki odczytuje się następująco. Trzy pierwsze modele (Logistic Regression, kNN, Decision Tree) osiągnęły identyczny wynik ($0{,}958 \pm 0{,}026$), ponieważ zbiór Iris tworzy zwarte grupy, a~różnice między klasyfikatorami ujawniają się dopiero na pojedynczych próbkach granicznych. Najwyższy wynik w~CV uzyskał SVM z~jądrem RBF ($0{,}967$), a~najniższy Random Forest i~Gradient Boosting ($0{,}950$). Różnice mieszczą się jednak w~granicach odchylenia standardowego, więc wybór modelu nie może opierać się wyłącznie na dokładności --- rozstrzygają wtedy inne kryteria: interpretowalność (Logistic Regression jaśniej pokazuje wpływ cech), szybkość treningu oraz prostota. Z~tych powodów do aplikacji wybrano Logistic Regression, uzyskującą na zbiorze testowym 0{,}933.
+
+Wynik na zbiorze testowym (0{,}933) jest niższy niż w~walidacji krzyżowej (0{,}958). Jest to normalne i~oczekiwane: walidacja krzyżowa uśrednia wiele podziałów, natomiast zbiór testowy to jeden, konkretny podział, na którym dwie próbki graniczne zostały zaklasyfikowane odwrotnie.
+
+\section{Interpretacja}
+Rozkład cech wyjaśnia pochodzenie błędów.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_cechy.png}
+\caption{Po lewej płatki: długość i~szerokość. Po prawej długość płatka dla każdego gatunku. Setosa odstaje, versicolor i~virginica zachodzą na siebie.}
+\label{fig:cechy}
+\end{figure}
+
+Setosa jest wyraźnie oddzielona od pozostałych klas ze względu na małe płatki, dlatego wszystkie modele rozpoznają ją bezbłędnie. Obszary versicolor i~virginica częściowo się pokrywają. Błędy dotyczą tego właśnie obszaru granicznego. Poprawa wyniku wymagałaby większej liczby próbek z~tego obszaru albo zastosowania bardziej elastycznego modelu.
+
+\section{Seaborn w przykładach}
+Seaborn to nakładka na matplotlib: jedna funkcja robi cały wykres statystyczny (grupowanie po kolorze załatwia argument \texttt{hue}). Trzy przykłady użyte w~projekcie:
+\begin{itemize}
+  \item \texttt{sns.scatterplot(data=df, x="petal\_length", y="petal\_width", hue="species")} --- punkty, kolor =~gatunek. Widać, że setosa odstaje, a~dwie pozostałe chmury stykają się (rysunek \ref{fig:cechy}, lewy panel).
+  \item \texttt{sns.boxplot(data=df, x="species", y="petal\_length")} --- pudełko =~mediana i~kwartyle długości płatka per gatunek (rysunek \ref{fig:cechy}, prawy panel).
+  \item \texttt{sns.heatmap(cm, annot=True)} --- macierz pomyłek jako kolorowa tabela: wiersz =~prawda, kolumna =~odpowiedź modelu (rysunek \ref{fig:confusion}).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_pairplot.png}
+\caption{Pairplot: wszystkie pary cech naraz (na przekątnej histogramy). Setosa tworzy osobną chmurę w~każdym panelu z~płatkiem; versicolor i~virginica rozdziela dopiero kombinacja długości i~szerokości płatka.}
+\label{fig:pairplot}
+\end{figure}
+
+Pairplot (jedna linijka: \texttt{sns.pairplot(df, hue="species")}) rysuje siatkę: każdy panel to rozrzut jednej pary cech, a~przekątna to histogram pojedynczej cechy. Czyta się go tak: szukamy panelu, w~którym kolory się nie nakładają --- tam leży granica decyzyjna modelu.

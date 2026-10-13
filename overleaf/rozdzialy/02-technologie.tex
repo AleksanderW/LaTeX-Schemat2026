@@ -1,0 +1,48 @@
+\chapter{Narzędzia}
+\label{sec:technologie}
+
+\section{Python}
+Do implementacji wykorzystano język Python w wersji 3.12 \cite{python2024}.
+
+\section{Flask}
+Flask \cite{flask2024} jest mikroframeworkiem do budowy aplikacji webowych. Aplikacja udostępnia trzy endpointy:
+\begin{itemize}
+  \item \texttt{GET /} oraz \texttt{POST /} --- formularz HTML. \texttt{GET} zwraca formularz, \texttt{POST} przekazuje cztery liczby do modelu i~zwraca wynik.
+  \item \texttt{POST /api/predict} --- REST API w~formacie JSON. Przyjmuje ciało \texttt{\{"features": [5.1, 3.5, 1.4, 0.2]\}} i~zwraca \texttt{\{"species": "setosa"\}}. Kody błędów: 400 (złe dane wejściowe), 503 (model niewczytany).
+  \item \texttt{GET /health} --- endpoint kontrolny zwracający informację o~stanie aplikacji.
+\end{itemize}
+Szablony HTML przechowywane są w~katalogu \texttt{kod/templates}.
+
+Formularz i~API korzystają z~tej samej logiki predykcji (plik \texttt{kod/ml\_logic.py}), dzięki czemu wynik w~przeglądarce i~w API jest zawsze identyczny.
+
+\section{scikit-learn}
+Modele trenowane są w~bibliotece scikit-learn \cite{pedregosa2011scikit}. Porównano siedem klasyfikatorów, każdy opakowany w~\texttt{Pipeline} ze skalowaniem \texttt{StandardScaler}. W~skrócie czym one są:
+\begin{itemize}
+  \item \textbf{Logistic Regression} --- model liniowy: liczy ważoną sumę cech i~przepuszcza ją przez funkcję sigmoidalną. Prosty i~łatwy do interpretacji (widać wpływ każdej cechy).
+  \item \textbf{kNN ($k=5$)} --- metoda $k$ najbliższych sąsiadów: znajduje 5 najbardziej podobnych kwiatków z~treningu i~głosuje większością. Bez fazy uczenia wag, cała wiedza to zapamiętane próbki.
+  \item \textbf{Decision Tree (depth 3)} --- seria pytań ,,czy cecha $>$ próg?'' (max. 3 poziomy). Czytelne jak schemat blokowy, ale pojedyncze drzewo łatwo przeuczyć.
+  \item \textbf{SVM (jądro RBF)} --- maszyna wektorów nośnych: szuka granicy o~maksymalnym marginesie między klasami; jądro RBF pozwala na granice krzywoliniowe.
+  \item \textbf{Random Forest} --- sto drzew trenowanych na losowych podzbiorach danych i~cech, wynik to głosowanie. Średnia z~wielu drzew = stabilniejszy wynik niż z~jednego.
+  \item \textbf{Gradient Boosting} --- drzewa budowane sekwencyjnie: każde następne naprawia błędy poprzednich. Zwykle bardzo dokładny, ale wolniejszy w~treningu.
+  \item \textbf{Naive Bayes (Gaussa)} --- model probabilistyczny: zakłada (naiwnie) niezależność cech i~rozkład normalny w~klasie. Błyskawiczny, bez hiperparametrów.
+\end{itemize}
+\texttt{Pipeline} łączy skalowanie z~modelem w~jeden obiekt, a~\texttt{StandardScaler} standaryzuje cechy do średniej 0 i~odchylenia 1. Jest to istotne dla metod opartych na odległościach (kNN, SVM) i~wagach (Logistic Regression); dla drzew formalnie obojętne, ale trzymamy jednolity schemat. Opakowanie zapobiega sytuacji, w~której przy predykcji zastosowano by inne przetworzenie danych niż przy treningu.
+
+Podział danych zachowuje proporcje klas (\texttt{stratify}), a~seed losowości jest ustalony w~jednym miejscu dla całego projektu, dzięki czemu wyniki są powtarzalne na każdym komputerze.
+
+\section{Walidacja krzyżowa}
+Zamiast pojedynczego podziału train/test zastosowano 5-krotną walidację krzyżową \texttt{StratifiedKFold} \cite{pedregosa2011scikit}. W~każdej iteracji model trenuje się na 4/5 danych treningowych i~jest oceniany na pozostałej 1/5. Powtarzając to pięć razy i~uśredniając wyniki, otrzymuje się stabilniejszy obraz jakości modelu niż z~jednego podziału --- pojedynczy podział mógłby bowiem przyznać przewagę jednemu modelowi przez trafny (lub niefortunny) rozkład próbek. Metoda \emph{stratified} gwarantuje, że w~każdym foldzie proporcje klas są takie same jak w~całym zbiorze treningowym.
+
+\section{Docker}
+Docker to narzędzie do pakowania aplikacji w~\textbf{kontenery} --- lekkie, izolowane środowiska z~wszystkim, czego program potrzebuje (interpreter, biblioteki, kod). \textbf{Obraz} to szablon kontenera opisany plikiem \texttt{Dockerfile} (lista warstw), a~kontener to jego uruchomiona instancja. Plik \texttt{compose.yaml} pozwala uruchomić projekt jednym poleceniem \texttt{docker compose up --build}. Kontenery zapewniają powtarzalność środowiska: ten sam obraz zachowuje się identycznie na komputerze prowadzącego, na komputerze w~laboratorium i~na serwerze, eliminując problem ,,u mnie działa''.
+
+\section{pytest}
+pytest to biblioteka do testów automatycznych w~Pythonie: funkcje o~nazwach \texttt{test\_*} uruchamia jednym poleceniem i~raportuje, które przeszły. Pokrywają one dwie warstwy:
+\begin{itemize}
+  \item \emph{Model ML} (\texttt{kod/test\_ml.py}) --- poprawność predykcji, determinizm wyników przy stałym seedzie, jakość modelu (minimalna dokładność 0{,}90), zachowanie proporcji klas w~foldach walidacji.
+  \item \emph{API Flask} (\texttt{kod/test\_api.py}) --- odpowiedzi endpointów, obsługa błędów (400, 503), poprawność JSON-a, formularz HTML, endpoint \texttt{/health}.
+\end{itemize}
+Testy API wykorzystują \texttt{app.test\_client()} --- klienta HTTP działającego w~pamięci, bez konieczności uruchamiania serwera i~otwierania przeglądarki.
+
+\section{Pozostałe biblioteki}
+Do obliczeń wykorzystano numpy (operacje na tablicach liczb) i~pandas (tabele danych). Model zapisywany jest do pliku \texttt{kod/model.pkl} przy użyciu joblib (serializacja obiektów Pythona do pliku). Wykresy zamieszczone w~dokumentacji wygenerowano w~seaborn i~matplotlib (biblioteki do wykresów statystycznych). Systematyczny przegląd metryk oceny klasyfikatorów przedstawiają Sokolova i~Lapalme \cite{sokolova2009systematic}, a~wprowadzenie do uczenia maszynowego w~Pythonie zawiera podręcznik Raschki \cite{raschka2019python}.

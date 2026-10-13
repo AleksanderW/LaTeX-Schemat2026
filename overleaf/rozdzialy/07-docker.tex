@@ -1,0 +1,32 @@
+\chapter{Docker}
+\label{sec:docker}
+
+Aplikacja została zapakowana w~kontener Dockera, co gwarantuje powtarzalność środowiska. W~skrócie: \textbf{Docker} to program uruchamiający kontenery, \textbf{obraz} to paczka z~aplikacją i~bibliotekami (budowana z~\texttt{Dockerfile}), \textbf{kontener} to działająca instancja obrazu, a~\textbf{warstwa} to jeden krok budowy obrazu (cache'owany, więc przebudowy po zmianie kodu są szybkie).
+
+\section{Dlaczego Docker}
+Bez kontenera aplikacja wymaga ręcznej instalacji Pythona, Flask i~wszystkich bibliotek na każdym komputerze. Różnice w~wersjach pakietów prowadzą do błędu ,,u mnie działa''. Kontener pakuje aplikację wraz ze wszystkim, czego potrzebuje, w~jeden obraz, który uruchamia się identycznie na każdym systemie.
+
+\section{Plik Dockerfile}
+Obraz budowany jest w~trzech krokach: najpierw zależności z~\texttt{requirements.txt} (zmieniają się rzadko, więc kolejne przebudowy nie wymagają ponownej instalacji bibliotek), potem kod aplikacji, a~trening modelu robi się sam w~trakcie budowania obrazu.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, thick, fill=gray!8, minimum width=5.5cm, minimum height=0.9cm, rounded corners=2pt, font=\small, align=center},
+]
+  \node[box] (py) at (0,0) {\textbf{FROM python:3.12-slim}};
+  \node[box, fill=orange!12] (deps) at (0,-1.6) {\textbf{1. Warstwa: zależności}\\[-2pt]\footnotesize pip install -r requirements.txt};
+  \node[box, fill=teal!12] (code) at (0,-3.2) {\textbf{2. Warstwa: kod}\\[-2pt]\footnotesize app.py, ml\_logic.py, model.pkl, templates/};
+  \node[box, fill=red!8] (user) at (0,-4.8) {\textbf{Użytkownik bez uprawnień roota}};
+  \node[box, fill=blue!10] (cmd) at (0,-6.4) {\textbf{CMD python app.py} $\rightarrow$ port 5000};
+  \draw[->, thick] (py) -- (deps);
+  \draw[->, thick] (deps) -- (code);
+  \draw[->, thick] (code) -- (user);
+  \draw[->, thick] (user) -- (cmd);
+\end{tikzpicture}
+\caption{Warstwy obrazu Dockera. Każda warstwa jest cache'owana --- zmiana kodu nie wymaga ponownego budowania warstwy zależności.}
+\label{fig:docker}
+\end{figure}
+
+\section{docker-compose}
+Alternatywą dla ręcznego budowania obrazu jest plik \texttt{compose.yaml}, który pozwala uruchomić projekt jednym poleceniem \texttt{docker compose up --build}.

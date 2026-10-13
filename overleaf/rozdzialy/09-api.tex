@@ -1,0 +1,43 @@
+\chapter{REST API}
+\label{sec:api}
+
+Aplikacja udostępnia dwa sposoby korzystania z~modelu: formularz HTML dla człowieka oraz REST API dla programów. W~skrócie: \textbf{REST API} to sposób wołania programu przez HTTP (wysyłasz zapytanie, dostajesz odpowiedź), \textbf{endpoint} to adres takiej funkcji (np. \texttt{/api/predict}), a~\textbf{JSON} to tekstowy format wymiany danych (\texttt{\{"klucz": wartość\}}). Oba sposoby korzystają z~tej samej logiki predykcji w~pliku \texttt{kod/ml\_logic.py}.
+
+\section{Endpointy}
+\begin{table}[H]
+\centering
+\caption{Endpointy aplikacji.}
+\begin{tabular}{llp{6.5cm}}
+\toprule
+Metoda & Ścieżka & Opis \\
+\midrule
+GET & \texttt{/} & Formularz HTML z~czterema polami \\
+POST & \texttt{/} & Przetwarzanie formularza, zwrot wyniku \\
+POST & \texttt{/api/predict} & Predykcja z~JSON-a, zwrot JSON-a \\
+GET & \texttt{/health} & Kontrola stanu aplikacji \\
+\bottomrule
+\end{tabular}
+\label{tab:endpoints}
+\end{table}
+
+\section{Przykładowe wywołania}
+Żądanie do API z~poziomu wiersza poleceń:
+\begin{minted}{bash}
+curl -X POST http://127.0.0.1:5000/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{"features": [5.1, 3.5, 1.4, 0.2]}'
+\end{minted}
+Odpowiedź:
+\begin{minted}{Python}
+{"features": [5.1, 3.5, 1.4, 0.2], "species": "setosa"}
+\end{minted}
+
+\section{Kody błędów}
+API zwraca standardowe kody stanu HTTP:
+\begin{itemize}
+  \item \textbf{200} --- poprawne żądanie, odpowiedź zawiera pole \texttt{species},
+  \item \textbf{400} --- błędne dane wejściowe (niepoprawna liczba cech, wartości nieliczbowe),
+  \item \textbf{503} --- model nie został wczytany (brak pliku \texttt{model.pkl}).
+\end{itemize}
+
+Model wczytywany jest raz przy starcie aplikacji, a~nie przy każdym żądaniu --- wczytywanie pliku przy każdym zapytaniu byłoby znacznie wolniejsze.

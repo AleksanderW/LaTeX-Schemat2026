@@ -1,0 +1,101 @@
+\chapter{Uruchomienie}
+\label{sec:instrukcja}
+
+Projekt można uruchomić na trzy sposoby: bezpośrednio w~Pythonie, w~kontenerze Dockera oraz jednym poleceniem przez \texttt{run.sh}. Gotowy model leży już w~repozytorium (\texttt{kod/model.pkl}), więc trening powtarzasz tylko po zmianach w~kodzie lub danych.
+
+\section{Sposób 1 --- Python bezpośrednio}
+Wymagany jest Python 3.12 lub nowszy oraz pip. Wszystkie polecenia wykonywane są w~katalogu \texttt{kod}.
+\begin{enumerate}
+  \item Instalacja zależności:
+\begin{minted}{bash}
+pip install -r requirements.txt
+\end{minted}
+  \item Trening i~zapis modelu (odtwarza \texttt{model.pkl} i~\texttt{raport.json} --- tylko po zmianach, gotowy model jest już w~repozytorium):
+\begin{minted}{bash}
+python train_model.py
+\end{minted}
+  \item Generowanie wykresów do dokumentacji:
+\begin{minted}{bash}
+python wykresy.py
+\end{minted}
+  \item Uruchomienie testów:
+\begin{minted}{bash}
+python -m pytest test_ml.py test_api.py -q
+\end{minted}
+  \item Start aplikacji:
+\begin{minted}{bash}
+python app.py
+\end{minted}
+  \item W~przeglądarce otwieramy adres \texttt{http://127.0.0.1:5000}, wprowadzamy cztery liczby i~zatwierdzamy formularz.
+\end{enumerate}
+
+\section{Sposób 2 --- Docker}
+Wymagany jest zainstalowany Docker (na Windowsie zwykle wraz z~Docker Desktop). Polecenia wykonuje się w~katalogu głównym projektu.
+\begin{enumerate}
+  \item Trening modelu robi się sam w~trakcie budowania obrazu (gotowy \texttt{model.pkl} leży też w~repozytorium), więc od razu budowa obrazu:
+\begin{minted}{bash}
+docker build -t iris-flask-ml .
+\end{minted}
+  \item Uruchomienie kontenera z~mapowaniem portu:
+\begin{minted}{bash}
+docker run -d --name iris-ml -p 5000:5000 iris-flask-ml
+\end{minted}
+  \item Sprawdzenie, czy kontener działa (logi) oraz test API:
+\begin{minted}{bash}
+docker logs iris-ml
+curl http://127.0.0.1:5000/health
+curl -X POST http://127.0.0.1:5000/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{"features": [5.1, 3.5, 1.4, 0.2]}'
+\end{minted}
+  \item Zatrzymanie i~usunięcie kontenera (obraz zostaje):
+\begin{minted}{bash}
+docker rm -f iris-ml
+\end{minted}
+\end{enumerate}
+
+Alternatywą jest \texttt{docker compose} --- nie trzeba podawać żadnych parametrów:
+\begin{minted}{bash}
+docker compose up --build -d
+docker compose logs
+docker compose down
+\end{minted}
+
+\section{Sposób 3 --- skrypt run.sh}
+Skrypt \texttt{run.sh} łączy wszystkie kroki w~jedno polecenie:
+\begin{minted}{bash}
+bash run.sh all
+\end{minted}
+Kolejno wykonuje: \texttt{train} (trening), \texttt{test} (testy pytest), \texttt{build} (obraz), \texttt{up} (start kontenera), \texttt{smoke} (test HTTP). Pojedyncze kroki można wywoływać osobno, np. \texttt{bash run.sh test}.
+
+\section{REST API --- przykłady wywołań}
+API przyjmuje dane w~formacie JSON i~zwraca odpowiedź JSON.
+\begin{minted}{bash}
+# poprawna predykcja
+curl -X POST http://127.0.0.1:5000/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{"features": [6.7, 3.0, 5.2, 2.3]}'
+# odpowiedz: {"features": [6.7, 3.0, 5.2, 2.3], "species": "virginica"}
+
+# blad 400 - za malo cech
+curl -X POST http://127.0.0.1:5000/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{"features": [5.1, 3.5]}'
+
+# endpoint kontrolny
+curl http://127.0.0.1:5000/health
+\end{minted}
+
+\section{Składanie dokumentu PDF}
+Dokument składany jest przy użyciu pdf\LaTeX a oraz BibTeX-a. Kolejność poleceń ma znaczenie: pdf\LaTeX $\rightarrow$ BibTeX $\rightarrow$ pdf\LaTeX $\rightarrow$ pdf\LaTeX.
+\begin{minted}{bash}
+pdflatex main.tex
+bibtex main
+pdflatex main.tex
+pdflatex main.tex
+\end{minted}
+Alternatywnie jedno polecenie wykonuje cały cykl:
+\begin{minted}{bash}
+latexmk -pdf main.tex
+\end{minted}
+Do złożenia dokumentu służy BibTeX ze stylem unsrt. Cytowania numerowane są w~kolejności występowania \cite{flask2024,python2024,pedregosa2011scikit,sokolova2009systematic,fisher1936iris,raschka2019python}. Bibliografia zgromadzona jest w~pliku \texttt{bibliografia.bib}; dodanie nowego źródła polega na dopisaniu wpisu w~formacie BibTeX i~cytowaniu go w~tekście kluczem \verb|\cite{klucz}|.

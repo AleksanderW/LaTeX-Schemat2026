@@ -1,0 +1,42 @@
+JAK URUCHOMIĆ PROJEKT (Flask + ML Iris)
+========================================
+
+WYMAGANIA
+- Python 3.12+
+- Docker Desktop (tylko do wariantu z kontenerem)
+
+CO TRZEBA ZROBIĆ
+1. Nic nie przygotowujesz — gotowy model (kod/model.pkl) leży już w repo.
+2. Wybierasz jeden wariant poniżej i odpalasz.
+3. Sprawdzasz w przeglądarce: http://127.0.0.1:5000
+
+WARIANT A - Docker, jedna komenda (najłatwiej)
+  docker compose up --build -d
+  curl http://127.0.0.1:5000/health
+  curl -X POST http://127.0.0.1:5000/api/predict -H "Content-Type: application/json" -d '{"features": [5.1, 3.5, 1.4, 0.2]}'
+  docker compose down
+  (trening modelu robi się sam w trakcie budowania obrazu)
+
+WARIANT B - skrypt run.sh (Git Bash / Linux)
+  bash run.sh all      - wszystko po kolei: train + test + build + up + smoke
+  bash run.sh train    - sam trening (tworzy kod/model.pkl i kod/raport.json)
+  bash run.sh test     - same testy
+  bash run.sh build    - sam obraz
+  bash run.sh up       - sam start kontenera
+  bash run.sh smoke    - sam test HTTP
+  bash run.sh stop     - stop kontenera
+
+WARIANT C - bez Dockera, sam Python
+  cd kod
+  pip install -r requirements.txt
+  python train_model.py   # tylko po zmianach - gotowy model.pkl jest już w repo
+  python -m pytest test_ml.py test_api.py -q
+  python app.py
+  Otwórz: http://127.0.0.1:5000 (formularz) albo API jak w WARIANCIE A.
+
+KIEDY TRENOWAĆ OD NOWA
+- Tylko po zmianach w kodzie modelu lub danych: cd kod && python train_model.py
+- Gdyby pliku modelu brakowało, API zwraca 503, a część testów nie przechodzi.
+
+DOKUMENTACJA
+  Folder overleaf/ wgraj w całości na Overleaf (projekt z main.tex) i skompiluj.

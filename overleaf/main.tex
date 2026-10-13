@@ -1,0 +1,117 @@
+\documentclass[12pt,a4paper]{report}
+
+% ═══════════════════ Język i kodowanie ═══════════════════
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+
+% ═══════════════════ Marginesy i układ ═══════════════════
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\graphicspath{{obrazki/}}
+\usepackage{amsmath,amssymb}
+
+% ═══════════════════ Kolory ═══════════════════
+\usepackage{xcolor}
+\definecolor{szare-tlo}{HTML}{F5F5F5}
+\definecolor{czerwony}{HTML}{D93A00}
+\definecolor{zielony}{HTML}{2A9D8F}
+\definecolor{niebieski}{HTML}{2B50C8}
+\definecolor{ciemny}{HTML}{17150F}
+
+% ═══════════════════ Ładny kod: minted ═══════════════════
+\usepackage{caption}
+\usepackage{minted}
+\usemintedstyle{friendly}
+\setminted{
+  bgcolor=szare-tlo,
+  fontsize=\footnotesize,
+  linenos=true,
+  numbersep=6pt,
+  frame=lines,
+  framerule=0.5pt,
+  rulecolor=\color{czerwony!40},
+  breaklines=true,
+}
+
+% ═══════════════════ TikZ (diagramy) ═══════════════════
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric}
+
+% ═══════════════════ Tabele ═══════════════════
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+
+% ═══════════════════ Nagłówki i linki ═══════════════════
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Bazy Danych 2}}
+\fancyhead[R]{\small\leftmark}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=niebieski,
+  citecolor=zielony,
+  pdftitle={Aplikacja webowa Flask z modelem uczenia maszynowego},
+  pdfauthor={Aleksander Wojtowicz},
+}
+
+% ═══════════════════ Dane dokumentu ═══════════════════
+\title{\vspace{-2cm}{\Huge\bfseries Aplikacja webowa Flask}\\[6pt]{\Large\itshape z modelem uczenia maszynowego}\\[16pt]{\large Bazy Danych 2 -- Projekt zaliczeniowy}}
+\author{Aleksander Wojtowicz}
+\date{\today}
+
+\sloppy
+\begin{document}
+
+% ═══════════════════ Strona tytułowa ═══════════════════
+\maketitle
+\thispagestyle{empty}
+\vfill
+\newpage
+
+% ═══════════════════ Spis treści ═══════════════════
+\tableofcontents
+\newpage
+
+% ═══════════════════ Rozdziały (każdy na osobnej stronie) ═══════════════════
+\input{rozdzialy/01-wstep}
+\newpage
+
+\input{rozdzialy/02-technologie}
+\newpage
+
+\input{rozdzialy/03-implementacja}
+\newpage
+
+\input{rozdzialy/04-metryki}
+\newpage
+
+\input{rozdzialy/07-docker}
+\newpage
+
+\input{rozdzialy/09-api}
+\newpage
+
+\input{rozdzialy/08-testy}
+\newpage
+
+\input{rozdzialy/05-instrukcja}
+\newpage
+
+\input{rozdzialy/06-podsumowanie}
+\newpage
+
+% ═══════════════════ Bibliografia ═══════════════════
+\bibliographystyle{unsrt}
+\bibliography{bibliografia}
+
+\end{document}

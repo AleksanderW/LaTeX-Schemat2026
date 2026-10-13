@@ -1,0 +1,75 @@
+\chapter{Testy}
+\label{sec:testy}
+
+Jakość kodu zabezpieczono testami automatycznymi napisanymi w~bibliotece pytest. Testy podzielono na dwa pliki, odpowiadające dwóm warstwom systemu.
+
+\section{Testy modelu ML}
+Plik \texttt{kod/test\_ml.py} sprawdza poprawność predykcji, determinizm wyników przy stałym seedzie oraz jakość modelu.
+
+\begin{minted}{Python}
+def test_predict_setosa(trained):
+    model, *_ = trained
+    assert predict(model, [5.1, 3.5, 1.4, 0.2]) == "setosa"
+
+def test_predict_rejects_wrong_feature_count(trained):
+    model, *_ = trained
+    with pytest.raises(ValueError, match="4 cech"):
+        predict(model, [5.1, 3.5, 1.4])
+
+def test_results_reproducible(data):
+    X_train, X_test, y_train, y_test = data
+    m1 = MODELE["kNN_k5"]; m1.fit(X_train, y_train)
+    m2 = MODELE["kNN_k5"]; m2.fit(X_train, y_train)
+    assert np.array_equal(m1.predict(X_test), m2.predict(X_test))
+\end{minted}
+
+Każdy test trenuje własny model z~tym samym seedem, dlatego przechodzą niezależnie od tego, czy plik \texttt{model.pkl} istnieje. Sprawdzają logikę, a~nie stan dysku.
+
+\section{Testy API Flask}
+Plik \texttt{kod/test\_api.py} sprawdza aplikację przez \texttt{app.test\_client()} --- klienta HTTP działającego w~pamięci, bez uruchamiania serwera.
+
+\begin{minted}{Python}
+def test_api_predict_ok(client):
+    r = client.post("/api/predict", json={"features": [5.1, 3.5, 1.4, 0.2]})
+    assert r.status_code == 200
+    assert r.get_json()["species"] == "setosa"
+
+def test_api_predict_error_400_too_few(client):
+    r = client.post("/api/predict", json={"features": [5.1, 3.5]})
+    assert r.status_code == 400
+
+def test_health(client):
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.get_json()["model_loaded"] is True
+\end{minted}
+
+\section{Wyniki}
+Uruchomienie testów z~katalogu \texttt{kod}:
+\begin{minted}{bash}
+python -m pytest test_ml.py test_api.py -q
+\end{minted}
+Wynik: \textbf{22 testy, wszystkie zdane} w~czasie poniżej 2 sekund. Tabela \ref{tab:testy} przedstawia podział testów na kategorie.
+
+\begin{table}[H]
+\centering
+\caption{Podział testów na kategorie.}
+\begin{tabular}{lc}
+\toprule
+Kategoria & Liczba testów \\
+\midrule
+Predykcje modelu (ML) & 4 \\
+Jakość i~determinizm modelu & 3 \\
+Walidacja krzyżowa (foldy) & 1 \\
+Wczytywanie modelu z~pliku & 1 \\
+Struktura \texttt{Pipeline} & 1 \\
+Formularz HTML & 4 \\
+REST API JSON & 6 \\
+Endpoint \texttt{/health} & 1 \\
+Obsługa błędów (404) & 1 \\
+\midrule
+\textbf{Razem} & \textbf{22} \\
+\bottomrule
+\end{tabular}
+\label{tab:testy}
+\end{table}
